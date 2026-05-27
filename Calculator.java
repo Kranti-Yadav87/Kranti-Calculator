@@ -29,9 +29,10 @@ public class Calculator {
                 BorderFactory.createEmptyBorder(10, 15, 10, 15)
         ));
 
-        modeLabel = new JLabel("DEG  [V.P.A.M]");
+        modeLabel = new JLabel();
         modeLabel.setFont(new Font("Arial", Font.BOLD, 14));
         displayPanel.add(modeLabel);
+        updateModeText();
 
         historyLabel = new JLabel(" ");
         historyLabel.setHorizontalAlignment(SwingConstants.RIGHT);
@@ -108,6 +109,10 @@ public class Calculator {
         });
     }
 
+    void updateModeText() {
+        modeLabel.setText((isDegree ? "DEG" : "RAD") + (isShift ? " SHIFT" : "") + " [V.P.A.M]");
+    }
+
     void handleAction(String t) {
         try {
             if (t.equals("ON")) {
@@ -121,9 +126,13 @@ public class Calculator {
                 });
                 timer.setRepeats(false);
                 timer.start();
+            } else if (t.equals("SHIFT")) {
+                isShift = !isShift;
+                updateModeText();
             } else if (t.equals("AC")) {
                 expression = ""; memory = 0; isShift = false;
                 textField.setText("0"); historyLabel.setText("");
+                updateModeText();
             } else if (t.equals("DEL")) {
                 if (!expression.isEmpty()) {
                     expression = expression.substring(0, expression.length() - 1);
@@ -131,7 +140,7 @@ public class Calculator {
                 }
             } else if (t.equals("DEG")) {
                 isDegree = !isDegree;
-                modeLabel.setText(isDegree ? "DEG  [V.P.A.M]" : "RAD  [V.P.A.M]");
+                updateModeText();
             } else if (t.equals("=")) {
                 if (expression.isEmpty()) return;
                 double res = evaluate(expression);
@@ -147,9 +156,25 @@ public class Calculator {
             } else if (t.equals("MR")) { expression += format(memory); textField.setText(expression);
             } else if (t.equals("MC")) { memory = 0;
             } else if (t.equals("S-D")) {
-                textField.setText(decimalToFraction(Double.parseDouble(textField.getText())));
+                try {
+                    textField.setText(decimalToFraction(Double.parseDouble(textField.getText())));
+                } catch (NumberFormatException ex) {
+                    textField.setText("Math ERROR"); expression = "";
+                }
+            } else if (t.equals("MOD")) { expression += "%"; textField.setText(expression);
+            } else if (t.equals("EXP")) { expression += "exp("; textField.setText(expression);
             } else if ("sin cos tan log ln √".contains(t)) {
-                expression += t + "("; textField.setText(expression);
+                String func = t;
+                if (isShift && (t.equals("sin") || t.equals("cos") || t.equals("tan"))) {
+                    func = "a" + t;
+                } else if (isShift && t.equals("ln")) {
+                    func = "exp";
+                }
+                expression += func + "("; textField.setText(expression);
+                if (isShift) {
+                    isShift = false;
+                    updateModeText();
+                }
             } else {
                 if (textField.getText().equals("0") && !t.equals(".")) expression = "";
                 expression += t;
@@ -176,7 +201,12 @@ public class Calculator {
     }
 
     double evaluate(String str) {
-        final String s = str.replace("√", "sqrt").replace("π", String.valueOf(Math.PI)).replace("Ans", String.valueOf(lastAns));
+        final String s = str.replace("√", "sqrt")
+                .replace("π", String.valueOf(Math.PI))
+                .replace("Ans", String.valueOf(lastAns))
+                .replace("MOD", "%")
+                .replace("EXP", "exp")
+                .replace(" ", "");
         return new Object() {
             int pos = -1, ch;
             void nextChar() { ch = (++pos < s.length()) ? s.charAt(pos) : -1; }
@@ -188,17 +218,16 @@ public class Calculator {
             }
             double parseTerm() {
                 double x = parseFactor();
-                for (;;) { 
-                    if (eat('*')) x *= parseFactor(); 
+                for (;;) {
+                    if (eat('*')) x *= parseFactor();
                     else if (eat('/')) x /= parseFactor();
-                    else if (eat('%')) x %= parseFactor(); 
-                    // Windows Implicit Mult Fix
-                    else if (ch == '(' || Character.isDigit(ch) || (ch >= 'a' && ch <= 'z') || ch == 'π') {
+                    else if (eat('%')) x %= parseFactor();
+                    else if (ch == '(' || Character.isDigit(ch) || (ch >= 'a' && ch <= 'z')) {
                         x *= parseFactor();
-                    } else return x; 
+                    } else return x;
                 }
             }
-            
+
             double parseFactor() {
                 if (eat('+')) return parseFactor(); if (eat('-')) return -parseFactor();
                 double x; int startPos = this.pos;
@@ -208,20 +237,28 @@ public class Calculator {
                     x = Double.parseDouble(s.substring(startPos, this.pos));
                 } else if (ch >= 'a' && ch <= 'z') {
                     while (ch >= 'a' && ch <= 'z') nextChar();
-                    String func = s.substring(startPos, this.pos); x = parseFactor();
-                    if (func.equals("sin")) x = isDegree ? Math.sin(Math.toRadians(x)) : Math.sin(x);
-                    else if (func.equals("cos")) x = isDegree ? Math.cos(Math.toRadians(x)) : Math.cos(x);
-                    else if (func.equals("tan")) {
-                        if (isDegree && Math.abs(x % 180) == 90) throw new RuntimeException();
-                        x = isDegree ? Math.tan(Math.toRadians(x)) : Math.tan(x);
+                    String func = s.substring(startPos, this.pos);
+                    if (func.equals("e")) {
+                        x = Math.E;
+                    } else {
+                        x = parseFactor();
+                        if (func.equals("sin")) x = isDegree ? Math.sin(Math.toRadians(x)) : Math.sin(x);
+                        else if (func.equals("cos")) x = isDegree ? Math.cos(Math.toRadians(x)) : Math.cos(x);
+                        else if (func.equals("tan")) {
+                            if (isDegree && Math.abs(x % 180) == 90) throw new RuntimeException();
+                            x = isDegree ? Math.tan(Math.toRadians(x)) : Math.tan(x);
+                        } else if (func.equals("sqrt")) x = Math.sqrt(x);
+                        else if (func.equals("log")) x = Math.log10(x);
+                        else if (func.equals("ln")) x = Math.log(x);
+                        else if (func.equals("exp")) x = Math.exp(x);
+                        else if (func.equals("asin")) x = isDegree ? Math.toDegrees(Math.asin(x)) : Math.asin(x);
+                        else if (func.equals("acos")) x = isDegree ? Math.toDegrees(Math.acos(x)) : Math.acos(x);
+                        else if (func.equals("atan")) x = isDegree ? Math.toDegrees(Math.atan(x)) : Math.atan(x);
+                        else throw new RuntimeException();
                     }
-                    else if (func.equals("sqrt")) x = Math.sqrt(x);
-                    else if (func.equals("log")) x = Math.log10(x);
-                    else if (func.equals("ln")) x = Math.log(x);
                 } else throw new RuntimeException();
                 if (eat('^')) x = Math.pow(x, parseFactor());
                 if (eat('!')) { double f = 1; for (int i = 2; i <= (int)x; i++) f *= i; x = f; }
-                // Removed the while loop from here to fix double calculation!
                 return x;
             }
         }.parse();
