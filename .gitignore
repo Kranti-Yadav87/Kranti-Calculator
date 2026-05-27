@@ -1,0 +1,10 @@
+*.class
+# IntelliJ
+*.iml
+.idea/
+# VS Code
+.vscode/
+# Build directories
+out/
+target/
+bin/
