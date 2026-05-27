@@ -161,7 +161,13 @@ public class Calculator {
                 } catch (NumberFormatException ex) {
                     textField.setText("Math ERROR"); expression = "";
                 }
-            } else if (t.equals("MOD")) { expression += "%"; textField.setText(expression);
+            } else if (t.equals("MOD")) { expression += "MOD"; textField.setText(expression);
+            } else if (t.equals("%")) {
+                if (!expression.isEmpty()) {
+                    double value = evaluate(expression) / 100.0;
+                    expression = format(value);
+                    textField.setText(expression);
+                }
             } else if (t.equals("EXP")) { expression += "exp("; textField.setText(expression);
             } else if ("sin cos tan log ln √".contains(t)) {
                 String func = t;
