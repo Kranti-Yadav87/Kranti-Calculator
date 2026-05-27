@@ -97,6 +97,7 @@ public class Calculator {
                 else if (lower == 'p') handleAction("π");
                 else if (lower == 'e') handleAction("e");
                 else if (lower == 'g') handleAction("g");
+                else if (lower == 'm') handleAction("MOD");
             }
 
             @Override
@@ -163,11 +164,8 @@ public class Calculator {
                 }
             } else if (t.equals("MOD")) { expression += "MOD"; textField.setText(expression);
             } else if (t.equals("%")) {
-                if (!expression.isEmpty()) {
-                    double value = evaluate(expression) / 100.0;
-                    expression = format(value);
-                    textField.setText(expression);
-                }
+                expression += "%";
+                textField.setText(expression);
             } else if (t.equals("EXP")) { expression += "exp("; textField.setText(expression);
             } else if ("sin cos tan log ln √".contains(t)) {
                 String func = t;
